@@ -101,7 +101,19 @@ def ecs_handler() -> None:
         try:
             spoke_session = None
             if account != current_account:
-                spoke_session = refreshable_session(account)
+                try:
+                    spoke_session = refreshable_session(account)
+                except botocore.exceptions.ClientError as e:
+                    if e.response.get("Error", {}).get("Code") != "AccessDenied":
+                        raise
+                    # Expected after a spoke stack is deleted: the registry entry can
+                    # remain, but its role no longer exists or no longer trusts the hub.
+                    logger.warning(
+                        f"Skipping account ending {account.account_id[-4:]}: cannot assume "
+                        f"the spoke role. If the spoke stack was removed, delete its entry "
+                        f"from the spoke account table."
+                    )
+                    continue
             else:
                 spoke_session = boto3.session.Session()
 

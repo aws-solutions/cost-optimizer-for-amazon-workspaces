@@ -215,3 +215,85 @@ def test_set_end_of_month_TestEndOfMonth_untouched():
     stack_parameters = {"TestEndOfMonth": "No"}
     main.set_end_of_month(stack_parameters)
     assert stack_parameters["TestEndOfMonth"] == "No"
+
+
+def _run_ecs_handler_with_spokes(refreshable_session_side_effect):
+    from workspaces_app.account_registry import AccountInfo
+
+    spokes = [
+        AccountInfo(
+            "111111111111",
+            "arn:aws:iam::111111111111:role/Workspaces-Admin-Spoke-us-east-1",
+        ),
+        AccountInfo(
+            "222222222222",
+            "arn:aws:iam::222222222222:role/Workspaces-Admin-Spoke-us-east-1",
+        ),
+    ]
+    registry = unittest.mock.Mock()
+    registry.get_accounts.return_value = spokes
+    patches = {
+        "get_stack_parameters": unittest.mock.Mock(
+            return_value={"DryRun": "Yes", "TerminateUnusedWorkspaces": "No"}
+        ),
+        "SolutionMetricsHelper": unittest.mock.Mock(
+            return_value=unittest.mock.Mock(
+                _timer=unittest.mock.Mock(
+                    get_elapsed_time=unittest.mock.Mock(return_value=60)
+                )
+            )
+        ),
+        "get_partition": unittest.mock.Mock(return_value="aws"),
+        "get_valid_workspaces_regions": unittest.mock.Mock(return_value=["us-east-1"]),
+        "process_input_regions": unittest.mock.Mock(return_value=["us-east-1"]),
+        "get_account": unittest.mock.Mock(return_value="999999999999"),
+        "get_account_registry": unittest.mock.Mock(return_value=registry),
+        "refreshable_session": unittest.mock.Mock(
+            side_effect=refreshable_session_side_effect
+        ),
+        "process_directories": unittest.mock.Mock(return_value=("", 0, 0)),
+        "upload_report": unittest.mock.Mock(),
+        "DashboardMetrics": unittest.mock.Mock(),
+    }
+    with unittest.mock.patch.multiple(main, **patches), unittest.mock.patch.object(
+        main.date_utils, "get_date_time_values_for_processing", return_value={}
+    ), unittest.mock.patch.object(main, "logger") as mock_logger:
+        main.ecs_handler()
+    return patches, mock_logger
+
+
+def test_ecs_handler_skips_spoke_with_access_denied():
+    from botocore.exceptions import ClientError
+
+    access_denied = ClientError(
+        {"Error": {"Code": "AccessDenied", "Message": "denied"}}, "AssumeRole"
+    )
+
+    def side_effect(account):
+        if account.account_id == "111111111111":
+            raise access_denied
+        return unittest.mock.Mock()
+
+    patches, mock_logger = _run_ecs_handler_with_spokes(side_effect)
+    # hub account + the reachable spoke are processed; the stale spoke is skipped with a warning
+    assert patches["process_directories"].call_count == 2
+    mock_logger.warning.assert_called_once()
+    mock_logger.exception.assert_not_called()
+
+
+def test_ecs_handler_logs_other_assume_role_errors():
+    from botocore.exceptions import ClientError
+
+    throttled = ClientError(
+        {"Error": {"Code": "Throttling", "Message": "slow down"}}, "AssumeRole"
+    )
+
+    def side_effect(account):
+        if account.account_id == "111111111111":
+            raise throttled
+        return unittest.mock.Mock()
+
+    patches, mock_logger = _run_ecs_handler_with_spokes(side_effect)
+    assert patches["process_directories"].call_count == 2
+    mock_logger.warning.assert_not_called()
+    mock_logger.exception.assert_called_once()
