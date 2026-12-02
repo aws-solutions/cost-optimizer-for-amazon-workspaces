@@ -4,6 +4,16 @@
  The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
  and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.16] - 2026-12-02
+### Security
+- Hardened spoke account registration in the hub so that a spoke account can only register itself
+
+### Changed
+- Deleting a spoke stack no longer removes its entry from the hub. The hub skips spoke accounts it can no longer access and logs a warning
+
+### Fixed
+- Updated base python image to mitigate [CVE-2026-109518](https://nvd.nist.gov/vuln/detail/CVE-2026-109518), [CVE-2026-19499](https://nvd.nist.gov/vuln/detail/CVE-2026-19499), [CVE-2026-5435](https://nvd.nist.gov/vuln/detail/CVE-2026-5435), [CVE-2026-85091](https://nvd.nist.gov/vuln/detail/CVE-2026-85091)
+
 ## [2.9.15] - 2026-10-26
 ### Fixed
 - Updated certifi to 2026.10.19 to mitigate [GHSA-6q48-6c7w-9gw2](https://github.com/advisories/GHSA-6q48-6c7w-9gw2)

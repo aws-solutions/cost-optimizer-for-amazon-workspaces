@@ -95,7 +95,7 @@ exports[`hub stack synth matches the existing snapshot 1`] = `
         "StableImage": "PUBLIC_ECR_REGISTRY/workspaces-cost-optimizer:v2.9_stable",
         "TagKey": "CloudFoundations:CostOptimizerForWorkspaces",
         "TaskDefinitionName": "wco-task",
-        "Version": "v2.9.15",
+        "Version": "v2.9.16",
       },
     },
   },
@@ -2090,7 +2090,7 @@ exports[`hub stack synth matches the existing snapshot 1`] = `
               ],
             ],
           },
-          "S3Key": "workspaces-cost-optimizer/v2.9.15/register_spoke_lambda.zip",
+          "S3Key": "workspaces-cost-optimizer/v2.9.16/register_spoke_lambda.zip",
         },
         "Environment": {
           "Variables": {
@@ -2100,7 +2100,7 @@ exports[`hub stack synth matches the existing snapshot 1`] = `
             "LOG_LEVEL": {
               "Ref": "LogLevel",
             },
-            "USER_AGENT_STRING": "AwsSolution/SO0018/v2.9.15",
+            "USER_AGENT_STRING": "AwsSolution/SO0018/v2.9.16",
           },
         },
         "FunctionName": {
@@ -2644,7 +2644,7 @@ exports[`hub stack synth matches the existing snapshot 1`] = `
               ],
             ],
           },
-          "S3Key": "workspaces-cost-optimizer/v2.9.15/uuid_generator.zip",
+          "S3Key": "workspaces-cost-optimizer/v2.9.16/uuid_generator.zip",
         },
         "Description": "Solution Helper Lambda Function",
         "Environment": {
@@ -2652,7 +2652,7 @@ exports[`hub stack synth matches the existing snapshot 1`] = `
             "LOG_LEVEL": {
               "Ref": "LogLevel",
             },
-            "USER_AGENT_STRING": "AwsSolution/SO0018/v2.9.15",
+            "USER_AGENT_STRING": "AwsSolution/SO0018/v2.9.16",
           },
         },
         "Handler": "uuid_generator/uuid_generator.lambda_handler",
@@ -3060,7 +3060,7 @@ exports[`hub stack synth matches the existing snapshot 1`] = `
           "Fn::Join": [
             "",
             [
-              "{"start":"-P30D","periodOverride":"inherit","widgets":[{"type":"text","width":24,"height":1,"x":0,"y":0,"properties":{"markdown":"# WorkSpaces Overview"}},{"type":"metric","width":6,"height":6,"x":0,"y":1,"properties":{"view":"singleValue","title":"Total number of WorkSpaces Monitored in the last 24 hours","region":"",
+              "{"start":"-P30D","periodOverride":"inherit","widgets":[{"type":"text","width":24,"height":1,"x":0,"y":0,"properties":{"markdown":"# WorkSpaces Overview","background":"transparent"}},{"type":"metric","width":6,"height":6,"x":0,"y":1,"properties":{"view":"singleValue","title":"Total number of WorkSpaces Monitored in the last 24 hours","region":"",
               {
                 "Ref": "AWS::Region",
               },
@@ -3131,7 +3131,7 @@ exports[`hub stack synth matches the existing snapshot 1`] = `
           },
           {
             "Key": "SolutionVersion",
-            "Value": "v2.9.15",
+            "Value": "v2.9.16",
           },
         ],
       },

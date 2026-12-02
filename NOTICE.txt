@@ -645,6 +645,10 @@ hashery under the MIT license.
 hookified under the MIT license.
 node-addon-api under the MIT license.
 qified under the MIT license.
+@isaacs/nonrecursive-glob-match under the BlueOak-1.0.0 license.
+json-source-map under the MIT license.
+@dual-bundle/import-meta-resolve under the MIT license.
+graceful-fs under the BlueOak-1.0.0 license.
 
 ********************
 OPEN SOURCE LICENSES
