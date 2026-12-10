@@ -90,6 +90,11 @@ class DirectoryReader:
                 usage_threshold = (
                     workspaces_helper.get_hourly_threshold_for_bundle_type(bundle_type)
                 )
+                if usage_threshold is None:
+                    logger.warning(
+                        f"WorkSpace {workspace.get('WorkspaceId')}: no hourly limit is configured "
+                        f"for compute type {bundle_type}, so its running mode won't be changed."
+                    )
                 account = self.get_account()
                 workspace_count = workspace_count + 1
                 ws_description = WorkspaceDescription(

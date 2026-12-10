@@ -598,3 +598,62 @@ def test_process_directory_new_month(
     )
 
     assert new_ws_description == expected_ws_description
+
+
+@unittest.mock.patch("boto3.session.Session")
+@unittest.mock.patch(DirectoryReader.__module__ + ".upload_report")
+@unittest.mock.patch(DirectoryReader.__module__ + ".WorkspacesHelper")
+@unittest.mock.patch(DirectoryReader.__module__ + ".UsageTableDAO")
+@pytest.mark.parametrize(
+    "compute_type,threshold,expect_warning",
+    [("GRAPHICS_G6_2XLARGE", None, True), ("GRAPHICS_G4DN", Decimal("100"), False)],
+)
+def test_process_directory_warns_for_unsupported_compute_type(
+    mock_usage_table_dao,
+    MockWorkspacesHelper,
+    mock_upload_report,
+    mock_session,
+    compute_type,
+    threshold,
+    expect_warning,
+    stack_parameters,
+    directory_parameters,
+    ws_record,
+):
+    workspace = {
+        "WorkspaceId": "ws-unsupported1",
+        "DirectoryId": "foobarbazqux",
+        "UserName": "user1",
+        "ComputerName": "cpu1",
+        "State": "AVAILABLE",
+        "WorkspaceProperties": {
+            "RunningMode": "AUTO_STOP",
+            "ComputeTypeName": compute_type,
+        },
+    }
+    MockWorkspacesHelper.return_value.get_workspaces_for_directory.return_value = [
+        workspace
+    ]
+    MockWorkspacesHelper.return_value.get_hourly_threshold_for_bundle_type.return_value = (
+        threshold
+    )
+    MockWorkspacesHelper.return_value.process_workspace.return_value = copy.deepcopy(
+        ws_record
+    )
+    mock_session.client.return_value.get_caller_identity.return_value = {
+        "Account": ws_record.description.account
+    }
+    mock_usage_table_dao.return_value.get_workspace_ddb_item.return_value = (
+        ws_record.description
+    )
+
+    with unittest.mock.patch(DirectoryReader.__module__ + ".logger") as mock_logger:
+        DirectoryReader(mock_session, "us-east-1").process_directory(
+            stack_parameters, directory_parameters, dashboard_metrics
+        )
+
+    warnings = [str(c) for c in mock_logger.warning.call_args_list]
+    if expect_warning:
+        assert any("ws-unsupported1" in w and compute_type in w for w in warnings)
+    else:
+        assert not any("no hourly limit" in w for w in warnings)
