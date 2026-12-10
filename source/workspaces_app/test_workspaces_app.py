@@ -15,6 +15,10 @@ import pytest
 # AWS Libraries
 import boto3
 from botocore import stub
+from botocore.exceptions import ClientError
+
+# Cost Optimizer for Amazon Workspaces
+from workspaces_app.account_registry import AccountInfo
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -53,7 +57,7 @@ def test_process_input_regions_3():
 def test_process_input_regions_4():
     valid_workspaces_regions = ["us-east-1", "us-west-2"]
     result = main.process_input_regions(
-        '"us-west-2", "us-east-1", us-east-2', valid_workspaces_regions
+        '"us-west-2", , "us-east-1",', valid_workspaces_regions
     )
     assert result == {"us-east-1", "us-west-2"}
 
@@ -64,6 +68,25 @@ def test_process_input_regions_5():
         '"us-west-2", us-east-2, 1234,ajdfbkjfb', valid_workspaces_regions
     )
     assert result == {"us-west-2"}
+
+
+def test_process_input_regions_warns_for_dropped_regions():
+    with unittest.mock.patch.object(main, "logger") as mock_logger:
+        result = main.process_input_regions(
+            "us-east-1, us-west-1, not_a_region", ["us-east-1"]
+        )
+    assert result == {"us-east-1"}
+    warnings = " ".join(str(c) for c in mock_logger.warning.call_args_list)
+    assert "us-west-1" in warnings and "not_a_region" in warnings
+
+
+def test_process_input_regions_no_warning_for_known_regions():
+    with unittest.mock.patch.object(main, "logger") as mock_logger:
+        result = main.process_input_regions(
+            "us-east-1, us-east-2", ["us-east-1", "us-east-2"]
+        )
+    assert result == {"us-east-1", "us-east-2"}
+    mock_logger.warning.assert_not_called()
 
 
 @unittest.mock.patch("boto3.session.Session")
@@ -105,32 +128,42 @@ def test_get_account(mock_session):
 
 
 @unittest.mock.patch("boto3.session.Session")
-def test_get_valid_workspaces_regions(mock_session):
-    parition_to_valid_region = {
-        "aws-us-gov": ["us-gov-west-1"],
-        "aws-cn": ["cn-northwest-1"],
-        "aws": [
-            "ap-northeast-1",
-            "ap-northeast-2",
-            "ap-south-1",
-            "ap-southeast-1",
-            "ap-southeast-2",
-            "ca-central-1",
-            "eu-central-1",
-            "eu-west-1",
-            "eu-west-2",
-            "sa-east-1",
-            "us-east-1",
-            "us-west-2",
-            "af-south-1",
-        ],
-        "aws-iso": ["us-iso-east-1", "us-iso-west-1"],
-        "aws-iso-b": ["us-isob-east-1"],
-    }
+def test_get_valid_workspaces_regions_includes_regions_missing_from_sdk(mock_session):
+    # An older SDK without us-east-2, eu-west-3 or ap-southeast-5 must not drop them
+    mock_session.return_value.get_available_regions.return_value = [
+        "us-east-1",
+        "us-west-2",
+    ]
+    regions = main.get_valid_workspaces_regions("aws")
+    for region in [
+        "us-east-1",
+        "us-east-2",
+        "eu-west-3",
+        "ap-southeast-5",
+        "il-central-1",
+    ]:
+        assert region in regions
+    assert regions == sorted(regions)
 
-    for partition, valid_region in parition_to_valid_region.items():
-        mock_session.return_value = valid_region
-        assert main.get_valid_workspaces_regions(partition) == valid_region
+
+@unittest.mock.patch("boto3.session.Session")
+def test_get_valid_workspaces_regions_includes_new_sdk_regions(mock_session):
+    mock_session.return_value.get_available_regions.return_value = [
+        "us-east-1",
+        "xx-new-1",
+    ]
+    assert "xx-new-1" in main.get_valid_workspaces_regions("aws")
+
+
+@unittest.mock.patch("boto3.session.Session")
+def test_get_valid_workspaces_regions_static_fallback_on_error(mock_session):
+    mock_session.return_value.get_available_regions.side_effect = Exception("boom")
+    for partition, expected in main.STATIC_WORKSPACES_REGIONS.items():
+        assert main.get_valid_workspaces_regions(partition) == sorted(expected)
+    assert main.get_valid_workspaces_regions("aws-us-gov") == [
+        "us-gov-east-1",
+        "us-gov-west-1",
+    ]
 
 
 @unittest.mock.patch.dict(
@@ -218,8 +251,6 @@ def test_set_end_of_month_TestEndOfMonth_untouched():
 
 
 def _run_ecs_handler_with_spokes(refreshable_session_side_effect):
-    from workspaces_app.account_registry import AccountInfo
-
     spokes = [
         AccountInfo(
             "111111111111",
@@ -263,8 +294,6 @@ def _run_ecs_handler_with_spokes(refreshable_session_side_effect):
 
 
 def test_ecs_handler_skips_spoke_with_access_denied():
-    from botocore.exceptions import ClientError
-
     access_denied = ClientError(
         {"Error": {"Code": "AccessDenied", "Message": "denied"}}, "AssumeRole"
     )
@@ -282,8 +311,6 @@ def test_ecs_handler_skips_spoke_with_access_denied():
 
 
 def test_ecs_handler_logs_other_assume_role_errors():
-    from botocore.exceptions import ClientError
-
     throttled = ClientError(
         {"Error": {"Code": "Throttling", "Message": "slow down"}}, "AssumeRole"
     )

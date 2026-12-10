@@ -247,53 +247,61 @@ def get_account() -> str:
     return account
 
 
+# WorkSpaces Personal Regions, used together with the SDK's endpoint data so that an older
+# SDK version can't drop a supported Region.
+# Source: https://docs.aws.amazon.com/general/latest/gr/wsp.html
+STATIC_WORKSPACES_REGIONS: dict[str, list[str]] = {
+    "aws": [
+        "af-south-1",
+        "ap-northeast-1",
+        "ap-northeast-2",
+        "ap-south-1",
+        "ap-southeast-1",
+        "ap-southeast-2",
+        "ap-southeast-5",
+        "ca-central-1",
+        "eu-central-1",
+        "eu-west-1",
+        "eu-west-2",
+        "eu-west-3",
+        "il-central-1",
+        "sa-east-1",
+        "us-east-1",
+        "us-east-2",
+        "us-west-2",
+    ],
+    "aws-us-gov": ["us-gov-east-1", "us-gov-west-1"],
+    "aws-cn": ["cn-northwest-1"],
+    "aws-iso": ["us-iso-east-1", "us-iso-west-1"],
+    "aws-iso-b": ["us-isob-east-1"],
+}
+
+
 def get_valid_workspaces_regions(partition: str) -> list[str]:
     """
     :param: partition: AWS partition
     :return: List of supported AWS region
-    This method returns the list of AWS regions where the Worskapces service is supported.
+    This method returns the list of AWS regions where the Workspaces service is supported.
+    It combines the SDK's endpoint data with a static list, so a Region missing from one
+    source is still included.
     """
     logger.debug(
         "Getting the regions where Workspace service is supported for partition {}".format(
             partition
         )
     )
-    list_valid_workspaces_regions = []
-    if partition == "aws-us-gov":
-        list_valid_workspaces_regions = ["us-gov-west-1"]
-    elif partition == "aws-cn":
-        list_valid_workspaces_regions = ["cn-northwest-1"]
-    elif partition == "aws":
-        list_valid_workspaces_regions = [
-            "ap-northeast-1",
-            "ap-northeast-2",
-            "ap-south-1",
-            "ap-southeast-1",
-            "ap-southeast-2",
-            "ca-central-1",
-            "eu-central-1",
-            "eu-west-1",
-            "eu-west-2",
-            "sa-east-1",
-            "us-east-1",
-            "us-west-2",
-            "af-south-1",
-        ]
-    elif partition == "aws-iso":
-        list_valid_workspaces_regions = ["us-iso-east-1", "us-iso-west-1"]
-    elif partition == "aws-iso-b":
-        list_valid_workspaces_regions = ["us-isob-east-1"]
+    regions = set(STATIC_WORKSPACES_REGIONS.get(partition, []))
     try:
-        list_valid_workspaces_regions = boto3.session.Session().get_available_regions(
-            "workspaces", partition
+        regions.update(
+            boto3.session.Session().get_available_regions("workspaces", partition)
         )
     except Exception as e:
         logger.exception(
-            "Error getting the regions for the workspaces. Defaulting to set valid regions: {}".format(
+            "Error getting the regions for the workspaces. Using the static list of regions: {}".format(
                 e
             )
         )
-
+    list_valid_workspaces_regions = sorted(regions)
     logger.debug(
         "Returning the regions where Workspace service is supported as {}".format(
             list_valid_workspaces_regions
@@ -308,21 +316,29 @@ def process_input_regions(
     """
     :param:valid_workspaces_regions: List of AWS regions where Workspace service is supported.
     :return: List of AWS regions which the solution will process based on the customer input
-    This function returns the list of AWS regions which are intersection of customer input regions and valid workspaces regions.
+    This function returns the intersection of the customer's input regions and the valid
+    workspaces regions, and logs a warning for any requested region that isn't processed.
+    If no regions are provided, all valid regions are used.
     """
     logger.debug(
         "Checking the input regions for the solution and finding the valid regions"
     )
     logger.debug("The input regions for the solution are: {}".format(requested_regions))
-    if len(requested_regions):
-        input_regions = [
-            region.replace('"', "").strip() for region in requested_regions.split(",")
-        ]
-        set_workspace_regions = set(valid_workspaces_regions).intersection(
-            input_regions
-        )
-    else:
+    if not len(requested_regions):
         set_workspace_regions = set(valid_workspaces_regions)
+    else:
+        input_regions = {
+            region.replace('"', "").strip() for region in requested_regions.split(",")
+        }
+        input_regions.discard("")
+        set_workspace_regions = input_regions & set(valid_workspaces_regions)
+        dropped = input_regions - set_workspace_regions
+        if dropped:
+            logger.warning(
+                "Requested regions not processed because they aren't in the list of supported WorkSpaces regions: {}".format(
+                    sorted(dropped)
+                )
+            )
     logger.debug(
         "The final list of regions to process based on the input regions is {}".format(
             set_workspace_regions
@@ -355,7 +371,7 @@ def get_workspaces_directories(
             )
             list_directories.extend(response.get("Directories", []))
             next_token = response.get("NextToken", None)
-    except botocore.exceptions.ClientError as e:
+    except (botocore.exceptions.ClientError, botocore.exceptions.BotoCoreError) as e:
         logger.exception(
             "Error while getting the list of Directories for region {}. Error: {}".format(
                 region, e
