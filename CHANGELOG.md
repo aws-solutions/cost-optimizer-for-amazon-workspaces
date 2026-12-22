@@ -4,6 +4,10 @@
  The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
  and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.18] - 2026-12-22
+### Fixed
+- Updated base python image to mitigate [CVE-2026-84786](https://nvd.nist.gov/vuln/detail/CVE-2026-84786), [CVE-2026-88823](https://nvd.nist.gov/vuln/detail/CVE-2026-88823), [CVE-2026-95691](https://nvd.nist.gov/vuln/detail/CVE-2026-95691), [CVE-2026-95692](https://nvd.nist.gov/vuln/detail/CVE-2026-95692), [CVE-2026-107493](https://nvd.nist.gov/vuln/detail/CVE-2026-107493), [CVE-2026-107494](https://nvd.nist.gov/vuln/detail/CVE-2026-107494), [CVE-2026-107496](https://nvd.nist.gov/vuln/detail/CVE-2026-107496), [CVE-2026-121482](https://nvd.nist.gov/vuln/detail/CVE-2026-121482), [CVE-2026-124709](https://nvd.nist.gov/vuln/detail/CVE-2026-124709), [CVE-2026-84243](https://nvd.nist.gov/vuln/detail/CVE-2026-84243), [CVE-2026-136270](https://nvd.nist.gov/vuln/detail/CVE-2026-136270), [CVE-2026-150246](https://nvd.nist.gov/vuln/detail/CVE-2026-150246)
+
 ## [2.9.17] - 2026-12-10
 ### Added
 - Built-in list of supported WorkSpaces Regions, used together with the Region list from the AWS SDK
